@@ -2,9 +2,12 @@
 
 **Every conversation. Under control.**
 
-A local-first Chrome command center for ChatGPT Chat and Work. Version **0.2.0 candidate**. Independent of OpenAI; no backend, API keys or account.
+A local-first Chrome command center for ChatGPT Chat and Work. Version **0.2.1 candidate**. Independent of OpenAI; no backend, API keys or account.
 
 [Product site and interactive sandbox](https://svyable.github.io/chat-command/) (requires Pages enabled from main /docs).
+
+## v0.2.1 — Interface refinement
+Focused project selection, quieter navigation, status/mode filters, explicit target review, expandable command options, queue filters and one-click assisted preparation. `/` focuses search. No new provider permissions or execution capabilities.
 
 ## v0.2 — GitHub project HUD
 Link a public owner/repository and optional HTTPS website in Edit project. Refresh GitHub requests optional access to api.github.com; issues and PRs are separate search counts, latest workflow/commit and stars are displayed with a timestamp. No GitHub writes or private repository access. Select up to ten threads or open the next ten eligible queue targets together; these are tab launches, not automatic sends. The website sandbox runs identical UI and domain sources with a fixture transport; no live accounts. Changes to the UI require `npm run sync:demo`.
@@ -29,6 +32,6 @@ v0.2 uses assisted execution, not automated ChatGPT submission or extraction. It
 The repository is a clean implementation, not a renamed PM fork. v0.2 uses native JavaScript and IndexedDB without build dependencies to make unpacked installation transparent. Scale targets and authenticated compatibility are not yet validated. The database uses a single transactional workspace record; benchmark before promising large fleets. No license grant has been chosen.
 
 ## Development
-Node 22+: npm run check, npm test, npm run package (creates dist/chat-command-0.2.0.zip; requires zip CLI). CI runs syntax and domain tests. See docs/QA.md for authenticated acceptance and docs/ARCHITECTURE.md for boundaries and open gates.
+Node 22+: npm run check, npm test, npm run package (creates dist/chat-command-0.2.1.zip; requires zip CLI). CI runs syntax and domain tests. See docs/QA.md for authenticated acceptance and docs/ARCHITECTURE.md for boundaries and open gates.
 
 No private API calls, cookie access, automatic sending, programmatic model-output extraction or usage-limit circumvention. Review current OpenAI terms and Chrome Web Store policies before distribution.

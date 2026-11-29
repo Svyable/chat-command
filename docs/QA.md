@@ -20,3 +20,9 @@ Automated tests are domain-level only; they do not establish production ChatGPT 
 - Link public repo and page; grant and deny optional permission, verify counts and timestamps, change repo to clear stale data.
 - Open up to ten selected tabs; verify existing tabs are reused and no messages sent.
 - Try the Pages sandbox, reset and confirm no real browser/GitHub actions.
+
+## v0.2.1 interface
+- Select a project to focus its HUD; switching via Manage threads clears prior selections.
+- Filter by mode and status, select the visible page, check hidden-selection warning, and review targets.
+- Queue filters show active, ready, review, history and all. Prepare & open copies instructions and opens the conversation; manual handoff still required.
+- Check 320px side panel, desktop dashboard, reduced motion, light/dark themes and keyboard focus.
