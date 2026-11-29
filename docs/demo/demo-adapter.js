@@ -1,3 +1,4 @@
+import {classify,activityFor} from "./project-browser.js";
 import {empty,reduce} from "./model.js";
 let state=empty();
 const apply=(type,payload)=>{state=reduce(state,{type,payload});return state};
@@ -6,6 +7,7 @@ const project=state.projects[0];
 for(const [i,name,mode,status] of [[1,"Architecture lead","chat","ready"],[2,"Implementation","work","working"],[3,"Independent QA","chat","ready"],[4,"Release notes","chat","review"],[5,"Evidence audit","chat","idle"]]){
 apply("thread.save",{name,url:"https://chatgpt.com/c/demo-"+i,projectId:project.id,mode,status,notes:"Illustrative conversation",tags:["demo"]});
 }
+apply("project.import-browser",{url:project.url,name:project.name,rows:state.threads.map((t,i)=>({url:t.url,name:t.name,source:"ordered-links",rank:i,visited:""}))});
 apply("team.save",{name:"Release team",threadIds:state.threads.map(t=>t.id)});
 apply("queue.add",{ids:[state.threads[0].id,state.threads[2].id],text:"Proceed methodically. Review the current repository and complete the next highest-value task.",priority:8,effort:"high"});
 const snapshot=repo=>({repo,fetchedAt:new Date().toISOString(),issues:7,pulls:3,stars:42,forks:2,branch:"main",commit:"b87c123",commitTitle:"Improve project HUD",pushedAt:"",ci:"success",homepage:""});
@@ -15,6 +17,10 @@ let data;
 switch(m.type){
 case "read":data=state;break;
 case "write":if(m.revision!==state.revision)throw Error("Refresh the workspace");data=apply(m.command.type,m.command.payload);break;
+case "project-context":data={projectUrl:project.url,name:project.name};break;
+case "project-import":data={state,found:state.threads.filter(t=>t.projectId===project.id).length,history:!!m.history};break;
+case "tab-activity":data={observedAt:new Date().toISOString(),rows:activityFor(state.threads,[{url:state.threads[0]?.url,status:"complete",active:true}])};break;
+case "native-project":data={tabId:1};break;
 case "active":data={name:"Demo conversation",url:"https://chatgpt.com/c/demo-new"};break;
 case "open":data={tabId:1};break;
 case "open-batch":data=m.ids.map((id,i)=>({id,ok:true,tabId:i+1}));break;

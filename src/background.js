@@ -1,3 +1,4 @@
+import {classify,projectRows,activityFor,titleOf} from "./project-browser.js";
 import {read,write} from "./database.js";
 import {url} from "./model.js";
 import {fetchSnapshot} from "./github.js";
@@ -18,6 +19,34 @@ async function openTarget(target,group,activate=true){
 async function handle(m){
   if(m.type==="read")return read();
   if(m.type==="write")return write(m.command,m.revision);
+  if(m.type==="project-context"){
+    const tabs=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+    const tab=tabs[0],route=classify(tab?.url);
+    if(!route)return null;
+    const projectUrl=route.kind==="project"?route.url:route.projectId?"https://chatgpt.com/g/"+route.projectId+"/project":null;
+    return {route,projectUrl,name:titleOf(tab.title,"ChatGPT project")};
+  }
+  if(m.type==="project-import"){
+    const route=classify(m.url);if(route?.kind!=="project")throw Error("Use a ChatGPT project overview URL");
+    const before=await read(),tabs=await chrome.tabs.query({url:"https://chatgpt.com/*"});let history=[];
+    if(m.history===true){
+      if(!await chrome.permissions.contains({permissions:["history"]}))throw Error("Browser history permission is not granted");
+      history=await chrome.history.search({text:"https://chatgpt.com/g/"+route.projectId+"/c/",startTime:0,maxResults:1000});
+    }
+    const rows=projectRows(route.url,tabs,history).slice(0,1000);
+    const projectTab=tabs.find(t=>classify(t.url)?.url===route.url);
+    const name=titleOf(projectTab?.title,m.name||"ChatGPT project");
+    const state=await write({type:"project.import-browser",payload:{url:route.url,name,rows}},before.revision);
+    return {state,found:rows.length,history:m.history===true};
+  }
+  if(m.type==="tab-activity"){
+    const state=await read(),tabs=await chrome.tabs.query({url:"https://chatgpt.com/*"});
+    return {observedAt:new Date().toISOString(),rows:activityFor(state.threads,tabs)};
+  }
+  if(m.type==="native-project"){
+    // User initiates navigation; the native project creation dialog remains user-operated.
+    const result=await serializeOpen(()=>openTarget("https://chatgpt.com"));return result;
+  }
   if(m.type==="active"){
     const tabs=await chrome.tabs.query({active:true,lastFocusedWindow:true});const t=tabs[0];
     if(!t?.url)throw Error("Open a ChatGPT tab first");

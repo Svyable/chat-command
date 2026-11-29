@@ -18,3 +18,6 @@ Test Chrome 120+ authenticated Chat and Work separately. Verify copied instructi
 
 ## v0.2
 Project records optionally store repository identity, website and last public GitHub snapshot. GitHub requests require optional origin access and never send conversation information. Repository change clears cached metrics. Batch navigation is user initiated, capped at ten, and never sends prompts. Pages demo uses identical source copies verified by CI; fixture transport is isolated from Chrome APIs.
+
+## v0.3 browser discovery
+Strict URL classification for project and conversation routes. Explicit import of browser metadata and user-provided links, no ChatGPT DOM reading. Optional history permission only on user action, local project-scoped filter. In-memory tab observations poll only when UI visible, do not change task statuses. Recent order is explicit ordered list first, browser last visit second. Do not equate loaded tabs with generation.

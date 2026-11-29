@@ -26,3 +26,8 @@ Automated tests are domain-level only; they do not establish production ChatGPT 
 - Filter by mode and status, select the visible page, check hidden-selection warning, and review targets.
 - Queue filters show active, ready, review, history and all. Prepare & open copies instructions and opens the conversation; manual handoff still required.
 - Check 320px side panel, desktop dashboard, reduced motion, light/dark themes and keyboard focus.
+
+## v0.3 browser import
+- Import exact project-scoped open and visited URLs; verify unrelated chats never imported; repeat import and preserve existing notes and repo mapping.
+- Grant/deny optional history permission; no history reads during polling. Verify unknown and discarded tabs are not treated as active generation.
+- Paste ordered links; select recent count; verify exact preview. Native project creation remains user operated.

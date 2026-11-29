@@ -1,3 +1,4 @@
+import {classify,sameThread} from "./project-browser.js";
 import {repoName,pageUrl,validateSnapshot} from "./github.js";
 // Pure domain model. No Chrome dependency.
 export const VERSION=1;
@@ -30,7 +31,7 @@ export function validate(s){
   const ps=set(s.projects.map(p=>p.id)),ts=set(s.threads.map(t=>t.id));
   for(const p of s.projects){required(p.name);if(url(p.url)!==p.url)throw Error("Invalid project URL");txt(p.notes);if(typeof p.pinned!=="boolean")throw Error("Invalid pin");if(p.repo&&repoName(p.repo)!==p.repo)throw Error("Invalid repository mapping");if(p.page&&pageUrl(p.page)!==p.page)throw Error("Invalid page");if(p.github)validateSnapshot(p.github,p.repo);}
   if(set(s.projects.map(p=>p.url)).size!==s.projects.length)throw Error("Duplicate project URL");
-  for(const t of s.threads){required(t.name);if(url(t.url)!==t.url)throw Error("Invalid thread URL");if(!ps.has(t.projectId)&&t.projectId!==null)throw Error("Missing project");one(t.mode,MODES);one(t.status,STATUSES);txt(t.notes);if(!Array.isArray(t.tags)||t.tags.some(x=>typeof x!=="string"))throw Error("Invalid tags");}
+  for(const t of s.threads){required(t.name);if(url(t.url)!==t.url)throw Error("Invalid thread URL");if(!ps.has(t.projectId)&&t.projectId!==null)throw Error("Missing project");one(t.mode,MODES);one(t.status,STATUSES);txt(t.notes);if(!Array.isArray(t.tags)||t.tags.some(x=>typeof x!=="string"))throw Error("Invalid tags");if(t.visited!==undefined&&(typeof t.visited!=="string"||!Number.isFinite(Date.parse(t.visited))))throw Error("Invalid visit date");if(t.recentRank!==undefined&&(!Number.isSafeInteger(t.recentRank)||t.recentRank<0))throw Error("Invalid recent rank");}
   if(set(s.threads.map(t=>t.url)).size!==s.threads.length)throw Error("Duplicate thread URL");
   for(const t of s.teams){required(t.name);if(list(t.threadIds).length!==t.threadIds.length||t.threadIds.some(id=>!ts.has(id)))throw Error("Invalid team");}
   for(const p of s.prompts){required(p.name);required(p.text,20000);}
@@ -51,6 +52,30 @@ export function reduce(previous,c){
       v.page=p.page===undefined?(old?.page||""):pageUrl(p.page);
       v.github=old?.repo===v.repo?old.github||null:null;
       if(old)edit(old,v);else add("projects",v);break;
+    }
+    case "project.import-browser":{
+      const route=classify(p.url);
+      if(route?.kind!=="project")throw Error("Use a native ChatGPT Project overview URL");
+      if(!Array.isArray(p.rows)||p.rows.length>1000)throw Error("Import limited to 1,000 links per batch");
+      let project=s.projects.find(x=>x.url===route.url);
+      if(!project){project={id:uid(),updated:now(),name:required(p.name||"ChatGPT project"),url:route.url,notes:"",pinned:false,repo:"",page:"",github:null};s.projects.push(project);}
+      const ordered=p.rows.some(x=>x.source==="ordered-links");
+      if(ordered)for(const t of s.threads.filter(t=>t.projectId===project.id))delete t.recentRank;
+      let rank=0;
+      for(const row of p.rows){
+        const target=classify(row.url);
+        if(target?.kind!=="thread"||(target.projectId&&target.projectId!==route.projectId)||(!target.projectId&&row.source!=="ordered-links"))throw Error("Conversation is not in the selected project");
+        const name=required(row.name),visited=row.visited||"";
+        if(visited&&!Number.isFinite(Date.parse(visited)))throw Error("Invalid browser visit date");
+        const old=s.threads.find(t=>sameThread(t.url,target.url));
+        if(old&&old.projectId&&old.projectId!==project.id)throw Error("A conversation is already assigned to a different project; reconcile before importing");
+        const meta={projectId:project.id};
+        if(visited&&(!old?.visited||visited>old.visited))meta.visited=visited;
+        if(ordered)meta.recentRank=rank++;
+        if(old){if(old.name.startsWith("Thread ")&&!name.startsWith("Thread "))meta.name=name;edit(old,meta);}
+        else add("threads",{name,url:target.url,projectId:project.id,mode:"unknown",status:"unknown",notes:"",tags:[],...meta});
+      }
+      break;
     }
     case "project.github":{
       const project=get(s,"projects",p.id);if(!project.repo)throw Error("Link a repository first");
