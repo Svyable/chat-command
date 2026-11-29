@@ -15,3 +15,8 @@ Automated tests are domain-level only; they do not establish production ChatGPT 
 - Test 100, 1,000 and 10,000 synthetic records before claiming scale.
 - Confirm existing user tabs are not regrouped; new managed thread tab can be grouped.
 - Review permissions, privacy and OpenAI/Chrome terms; no public stable claim until live QA.
+
+## v0.2 additions
+- Link public repo and page; grant and deny optional permission, verify counts and timestamps, change repo to clear stale data.
+- Open up to ten selected tabs; verify existing tabs are reused and no messages sent.
+- Try the Pages sandbox, reset and confirm no real browser/GitHub actions.

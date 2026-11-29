@@ -2,7 +2,12 @@
 
 **Every conversation. Under control.**
 
-A local-first Chrome command center for ChatGPT Chat and Work. Version **0.1.0 candidate**. Independent of OpenAI; no backend, API keys or account.
+A local-first Chrome command center for ChatGPT Chat and Work. Version **0.2.0 candidate**. Independent of OpenAI; no backend, API keys or account.
+
+[Product site and interactive sandbox](https://svyable.github.io/chat-command/) (requires Pages enabled from main /docs).
+
+## v0.2 — GitHub project HUD
+Link a public owner/repository and optional HTTPS website in Edit project. Refresh GitHub requests optional access to api.github.com; issues and PRs are separate search counts, latest workflow/commit and stars are displayed with a timestamp. No GitHub writes or private repository access. Select up to ten threads or open the next ten eligible queue targets together; these are tab launches, not automatic sends. The website sandbox runs identical UI and domain sources with a fixture transport; no live accounts. Changes to the UI require `npm run sync:demo`.
 
 ## Install
 1. Download the repository ZIP and extract it (or clone the repository).
@@ -19,11 +24,11 @@ A local-first Chrome command center for ChatGPT Chat and Work. Version **0.1.0 c
 - Settings exports or replaces a local JSON backup, and imports PM v0.13 project-board exports as local project/thread records and notes. Restore or import pauses the queue.
 
 ## Scope and limitations
-v0.1 uses assisted execution, not automated ChatGPT submission or extraction. It does not enumerate a ChatGPT account, create native projects, read assistant messages, detect generation, switch modes or select model effort. Effort is an instruction preference displayed for manual use. To start a new thread, open the native project and create it in ChatGPT, then register it. Saved URLs must be real chatgpt.com URLs. Chrome tab groups are applied only to newly opened registered threads. Work compatibility is URL-based and requires signed-in verification. The extension cannot run while Chrome is closed; local queue state survives restarts. No automatic replay or sending takes place.
+v0.2 uses assisted execution, not automated ChatGPT submission or extraction. It does not enumerate a ChatGPT account, create native projects, read assistant messages, detect generation, switch modes or select model effort. Effort is an instruction preference displayed for manual use. To start a new thread, open the native project and create it in ChatGPT, then register it. Saved URLs must be real chatgpt.com URLs. Chrome tab groups are applied only to newly opened registered threads. Work compatibility is URL-based and requires signed-in verification. The extension cannot run while Chrome is closed; local queue state survives restarts. No automatic replay or sending takes place.
 
-The repository is a clean implementation, not a renamed PM fork. v0.1 uses native JavaScript and IndexedDB without build dependencies to make unpacked installation transparent. Scale targets and authenticated compatibility are not yet validated. The database uses a single transactional workspace record; benchmark before promising large fleets. No license grant has been chosen.
+The repository is a clean implementation, not a renamed PM fork. v0.2 uses native JavaScript and IndexedDB without build dependencies to make unpacked installation transparent. Scale targets and authenticated compatibility are not yet validated. The database uses a single transactional workspace record; benchmark before promising large fleets. No license grant has been chosen.
 
 ## Development
-Node 22+: npm run check, npm test, npm run package (creates dist/chat-command-0.1.0.zip; requires zip CLI). CI runs syntax and domain tests. See docs/QA.md for authenticated acceptance and docs/ARCHITECTURE.md for boundaries and open gates.
+Node 22+: npm run check, npm test, npm run package (creates dist/chat-command-0.2.0.zip; requires zip CLI). CI runs syntax and domain tests. See docs/QA.md for authenticated acceptance and docs/ARCHITECTURE.md for boundaries and open gates.
 
 No private API calls, cookie access, automatic sending, programmatic model-output extraction or usage-limit circumvention. Review current OpenAI terms and Chrome Web Store policies before distribution.

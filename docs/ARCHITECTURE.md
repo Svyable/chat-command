@@ -15,3 +15,6 @@ Projects group thread records; teams can cross projects; prompts are independent
 
 ## Next gates
 Test Chrome 120+ authenticated Chat and Work separately. Verify copied instructions and exact target URL, no unintended side effects, multi-view conflicts, DB restore, a large synthetic registry, and no data transmission. Improve storage normalization and query paging after measurement. Extend legacy migration to fleet and run-history exports only when supported source formats are available. Decide license and review relevant terms before public distribution.
+
+## v0.2
+Project records optionally store repository identity, website and last public GitHub snapshot. GitHub requests require optional origin access and never send conversation information. Repository change clears cached metrics. Batch navigation is user initiated, capped at ten, and never sends prompts. Pages demo uses identical source copies verified by CI; fixture transport is isolated from Chrome APIs.

@@ -1,0 +1,2 @@
+if("IntersectionObserver" in window&&!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("js");const observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add("visible");observer.unobserve(entry.target)}},{threshold:.08});document.querySelectorAll(".reveal").forEach(n=>observer.observe(n));}
+document.querySelector("#reset").addEventListener("click",()=>{document.querySelector("iframe").src="demo/index.html?reset="+Date.now()});

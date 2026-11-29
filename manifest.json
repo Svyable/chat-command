@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Chat Command",
   "short_name": "Chat Command",
-  "version": "0.1.0",
-  "description": "A local-first command center for your ChatGPT projects and conversations.",
+  "version": "0.2.0",
+  "description": "ChatGPT project command center with a public GitHub repository HUD.",
   "minimum_chrome_version": "120",
   "permissions": [
     "sidePanel",
@@ -29,5 +29,8 @@
       },
       "description": "Open Chat Command dashboard"
     }
-  }
+  },
+  "optional_host_permissions": [
+    "https://api.github.com/*"
+  ]
 }

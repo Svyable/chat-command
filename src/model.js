@@ -1,3 +1,4 @@
+import {repoName,pageUrl,validateSnapshot} from "./github.js";
 // Pure domain model. No Chrome dependency.
 export const VERSION=1;
 export const STATUSES=["idle","ready","working","review","blocked","done","unknown"];
@@ -27,14 +28,14 @@ export function validate(s){
     for(const r of s[k]){required(r.id);required(r.updated,100);}
   }
   const ps=set(s.projects.map(p=>p.id)),ts=set(s.threads.map(t=>t.id));
-  for(const p of s.projects){required(p.name);if(url(p.url)!==p.url)throw Error("Invalid project URL");txt(p.notes);if(typeof p.pinned!=="boolean")throw Error("Invalid pin");}
+  for(const p of s.projects){required(p.name);if(url(p.url)!==p.url)throw Error("Invalid project URL");txt(p.notes);if(typeof p.pinned!=="boolean")throw Error("Invalid pin");if(p.repo&&repoName(p.repo)!==p.repo)throw Error("Invalid repository mapping");if(p.page&&pageUrl(p.page)!==p.page)throw Error("Invalid page");if(p.github)validateSnapshot(p.github,p.repo);}
   if(set(s.projects.map(p=>p.url)).size!==s.projects.length)throw Error("Duplicate project URL");
   for(const t of s.threads){required(t.name);if(url(t.url)!==t.url)throw Error("Invalid thread URL");if(!ps.has(t.projectId)&&t.projectId!==null)throw Error("Missing project");one(t.mode,MODES);one(t.status,STATUSES);txt(t.notes);if(!Array.isArray(t.tags)||t.tags.some(x=>typeof x!=="string"))throw Error("Invalid tags");}
   if(set(s.threads.map(t=>t.url)).size!==s.threads.length)throw Error("Duplicate thread URL");
   for(const t of s.teams){required(t.name);if(list(t.threadIds).length!==t.threadIds.length||t.threadIds.some(id=>!ts.has(id)))throw Error("Invalid team");}
   for(const p of s.prompts){required(p.name);required(p.text,20000);}
   const pending=new Set();
-  for(const q of s.queue){if(!ts.has(q.threadId))throw Error("Missing queue target");required(q.text,20000);one(q.state,QUEUE_STATES);one(q.effort,["current","medium","high","extra high"]);txt(q.notes);if(!Number.isSafeInteger(q.priority)||q.priority<0||q.priority>9)throw Error("Invalid priority");if(q.state==="handed-off"||q.state==="working"){if(pending.has(q.threadId))throw Error("Conflicting handoffs");pending.add(q.threadId);}}
+  for(const q of s.queue){if(!ts.has(q.threadId))throw Error("Missing queue target");required(q.text,20000);one(q.state,QUEUE_STATES);one(q.effort,["current","medium","high","extra high"]);txt(q.notes);if(!Number.isSafeInteger(q.priority)||q.priority<0||q.priority>9)throw Error("Invalid priority");if(["handed-off","working","review"].includes(q.state)){if(pending.has(q.threadId))throw Error("Conflicting handoffs");pending.add(q.threadId);}}
   return s;
 }
 export function reduce(previous,c){
@@ -46,7 +47,14 @@ export function reduce(previous,c){
     case "project.save":{
       const v={name:required(p.name),url:url(p.url),notes:txt(p.notes||""),pinned:!!p.pinned};
       const old=p.id?get(s,"projects",p.id):s.projects.find(x=>x.url===v.url);
+      v.repo=p.repo===undefined?(old?.repo||""):p.repo.trim()?repoName(p.repo):"";
+      v.page=p.page===undefined?(old?.page||""):pageUrl(p.page);
+      v.github=old?.repo===v.repo?old.github||null:null;
       if(old)edit(old,v);else add("projects",v);break;
+    }
+    case "project.github":{
+      const project=get(s,"projects",p.id);if(!project.repo)throw Error("Link a repository first");
+      edit(project,{github:validateSnapshot(p.snapshot,project.repo)});break;
     }
     case "thread.save":{
       const projectId=p.projectId||null;if(projectId)get(s,"projects",projectId);
