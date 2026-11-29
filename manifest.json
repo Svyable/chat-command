@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Chat Command",
+  "short_name": "Chat Command",
+  "version": "0.1.0",
+  "description": "A local-first command center for your ChatGPT projects and conversations.",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "sidePanel",
+    "activeTab",
+    "tabs",
+    "tabGroups",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open Chat Command"
+  },
+  "side_panel": {
+    "default_path": "src/index.html"
+  },
+  "commands": {
+    "open-dashboard": {
+      "suggested_key": {
+        "default": "Alt+Shift+C"
+      },
+      "description": "Open Chat Command dashboard"
+    }
+  }
+}

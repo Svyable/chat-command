@@ -1,0 +1,110 @@
+// Pure domain model. No Chrome dependency.
+export const VERSION=1;
+export const STATUSES=["idle","ready","working","review","blocked","done","unknown"];
+export const MODES=["chat","work","unknown"];
+export const QUEUE_STATES=["ready","handed-off","working","review","blocked","done","cancelled"];
+const uid=()=>crypto.randomUUID();
+const now=()=>new Date().toISOString();
+const txt=(v,max=20000)=>{if(typeof v!=="string")throw Error("Expected text");return v.trim().slice(0,max)};
+const required=(v,max=200)=>{const s=txt(v,max);if(!s)throw Error("Required field");return s};
+const one=(v,arr)=>{if(!arr.includes(v))throw Error("Unsupported value");return v};
+const list=(v)=>{if(!Array.isArray(v))throw Error("Expected list");return [...new Set(v)]};
+export function url(value){
+  const u=new URL(value);
+  if(u.origin!=="https://chatgpt.com"||u.username||u.password)throw Error("Use a ChatGPT web URL");
+  u.hash="";u.search="";return u.href.replace(/\/$/,"");
+}
+export function empty(){return {version:VERSION,revision:0,projects:[],threads:[],teams:[],prompts:[{id:uid(),name:"Proceed methodically",text:"Proceed methodically. Review your progress and complete the next highest-value task.",updated:now()}],queue:[],paused:false};}
+const get=(s,k,id)=>{const r=s[k].find(x=>x.id===id);if(!r)throw Error("Record not found");return r};
+const ids=(s,k,values)=>list(values).map(id=>get(s,k,id).id);
+const edit=(r,patch)=>Object.assign(r,patch,{updated:now()});
+const set=(v)=>new Set(v);
+export function validate(s){
+  if(!s||s.version!==VERSION||!Number.isSafeInteger(s.revision)||s.revision<0||typeof s.paused!=="boolean")throw Error("Unsupported backup");
+  for(const k of ["projects","threads","teams","prompts","queue"]){
+    if(!Array.isArray(s[k])||s[k].length>100000)throw Error("Invalid "+k);
+    if(set(s[k].map(x=>x.id)).size!==s[k].length)throw Error("Duplicate IDs");
+    for(const r of s[k]){required(r.id);required(r.updated,100);}
+  }
+  const ps=set(s.projects.map(p=>p.id)),ts=set(s.threads.map(t=>t.id));
+  for(const p of s.projects){required(p.name);if(url(p.url)!==p.url)throw Error("Invalid project URL");txt(p.notes);if(typeof p.pinned!=="boolean")throw Error("Invalid pin");}
+  if(set(s.projects.map(p=>p.url)).size!==s.projects.length)throw Error("Duplicate project URL");
+  for(const t of s.threads){required(t.name);if(url(t.url)!==t.url)throw Error("Invalid thread URL");if(!ps.has(t.projectId)&&t.projectId!==null)throw Error("Missing project");one(t.mode,MODES);one(t.status,STATUSES);txt(t.notes);if(!Array.isArray(t.tags)||t.tags.some(x=>typeof x!=="string"))throw Error("Invalid tags");}
+  if(set(s.threads.map(t=>t.url)).size!==s.threads.length)throw Error("Duplicate thread URL");
+  for(const t of s.teams){required(t.name);if(list(t.threadIds).length!==t.threadIds.length||t.threadIds.some(id=>!ts.has(id)))throw Error("Invalid team");}
+  for(const p of s.prompts){required(p.name);required(p.text,20000);}
+  const pending=new Set();
+  for(const q of s.queue){if(!ts.has(q.threadId))throw Error("Missing queue target");required(q.text,20000);one(q.state,QUEUE_STATES);one(q.effort,["current","medium","high","extra high"]);txt(q.notes);if(!Number.isSafeInteger(q.priority)||q.priority<0||q.priority>9)throw Error("Invalid priority");if(q.state==="handed-off"||q.state==="working"){if(pending.has(q.threadId))throw Error("Conflicting handoffs");pending.add(q.threadId);}}
+  return s;
+}
+export function reduce(previous,c){
+  const s=structuredClone(previous);
+  if(!c||typeof c.type!=="string")throw Error("Invalid command");
+  const p=c.payload||{};
+  const add=(k,r)=>{s[k].push({id:uid(),updated:now(),...r});};
+  switch(c.type){
+    case "project.save":{
+      const v={name:required(p.name),url:url(p.url),notes:txt(p.notes||""),pinned:!!p.pinned};
+      const old=p.id?get(s,"projects",p.id):s.projects.find(x=>x.url===v.url);
+      if(old)edit(old,v);else add("projects",v);break;
+    }
+    case "thread.save":{
+      const projectId=p.projectId||null;if(projectId)get(s,"projects",projectId);
+      const v={name:required(p.name),url:url(p.url),projectId,mode:one(p.mode||"unknown",MODES),status:one(p.status||"idle",STATUSES),notes:txt(p.notes||""),tags:list(p.tags||[]).map(x=>required(x,60))};
+      const old=p.id?get(s,"threads",p.id):s.threads.find(x=>x.url===v.url);
+      if(old)edit(old,v);else add("threads",v);break;
+    }
+    case "thread.status":for(const id of ids(s,"threads",p.ids))edit(get(s,"threads",id),{status:one(p.status,STATUSES)});break;
+    case "team.save":{
+      const v={name:required(p.name),threadIds:ids(s,"threads",p.threadIds)};
+      if(p.id)edit(get(s,"teams",p.id),v);else add("teams",v);break;
+    }
+    case "prompt.save":{
+      const v={name:required(p.name),text:required(p.text,20000)};
+      if(p.id)edit(get(s,"prompts",p.id),v);else add("prompts",v);break;
+    }
+    case "queue.add":{
+      const instruction=required(p.text,20000),effort=one(p.effort||"current",["current","medium","high","extra high"]);
+      const priority=Number(p.priority??5);if(!Number.isSafeInteger(priority)||priority<0||priority>9)throw Error("Priority 0–9");
+      const targets=ids(s,"threads",p.ids);if(!targets.length)throw Error("Select threads");
+      for(const id of targets){
+        if(s.queue.some(q=>q.threadId===id&&q.text===instruction&&!["done","cancelled"].includes(q.state)))continue;
+        add("queue",{threadId:id,text:instruction,effort,priority,state:"ready",notes:"",created:now()});
+        const t=get(s,"threads",id);if(["idle","unknown","done"].includes(t.status))edit(t,{status:"ready"});
+      }break;
+    }
+    case "queue.state":{
+      const q=get(s,"queue",p.id),next=one(p.state,QUEUE_STATES);
+      const allowed={ready:["handed-off","blocked","cancelled"],"handed-off":["working","review","blocked","cancelled"],working:["review","blocked","done","cancelled"],review:["done","blocked"],blocked:["ready","review","cancelled"],done:[],cancelled:[]};
+      if(next!==q.state&&!allowed[q.state].includes(next))throw Error("Invalid transition");
+      if(next==="handed-off"){
+        if(s.paused)throw Error("Queue is paused");
+        if(s.queue.some(x=>x.id!==q.id&&x.threadId===q.threadId&&["handed-off","working","review"].includes(x.state)))throw Error("Thread already has active work");
+      }
+      if(next==="ready"&&q.state==="blocked"&&p.reconciled!==true)throw Error("Confirm previous action before requeueing");
+      edit(q,{state:next,notes:txt(p.notes??q.notes)});
+      const t=get(s,"threads",q.threadId);
+      if(!["cancelled","ready"].includes(next))edit(t,{status:next==="handed-off"?"ready":next});
+      break;
+    }
+    case "queue.pause":s.paused=!!p.paused;break;
+    case "remove":{
+      const k=one(p.kind,["projects","threads","teams","prompts","queue"]);get(s,k,p.id);
+      if(k==="projects"&&s.threads.some(t=>t.projectId===p.id))throw Error("Move or remove linked threads first");
+      if(k==="threads"&&(s.queue.some(q=>q.threadId===p.id)||s.teams.some(t=>t.threadIds.includes(p.id))))throw Error("Remove linked queue items and team memberships first");
+      if(k==="queue"&&!["done","cancelled"].includes(get(s,k,p.id).state))throw Error("Finish or cancel item first");
+      s[k]=s[k].filter(x=>x.id!==p.id);break;
+    }
+    case "backup.replace":{
+      const incoming=validate(structuredClone(p.state));
+      Object.assign(s,incoming);s.paused=true;
+      // Restored outstanding handoffs remain outstanding; never dispatch automatically.
+      break;
+    }
+    default:throw Error("Unknown command");
+  }
+  s.revision=previous.revision+1;return validate(s);
+}
+export function search(rows,q){const terms=q.trim().toLowerCase().split(/\s+/).filter(Boolean);return rows.filter(r=>{const t=[r.name,r.notes,r.url,...(r.tags||[])].join(" ").toLowerCase();return terms.every(x=>t.includes(x))});}
+export function orderedQueue(s){return [...s.queue].sort((a,b)=>b.priority-a.priority||a.created.localeCompare(b.created));}
+export function nextReady(s){if(s.paused)return null;const busy=set(s.queue.filter(q=>["handed-off","working","review"].includes(q.state)).map(q=>q.threadId));return orderedQueue(s).find(q=>q.state==="ready"&&!busy.has(q.threadId))||null;}

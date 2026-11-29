@@ -1,0 +1,2 @@
+# Agent instructions
+Preserve local-first, ChatGPT-only, Chat-first and Work-compatible scope. Keep UI clear and keyboard accessible. Never use private APIs, extract credentials, automatically send messages or scrape model output. Preserve revision checks and explicit handoff states. Add tests for state changes. Do not advertise live compatibility or scale without evidence. Run npm run check and npm test before release. No dependencies or hosted services without documented rationale.

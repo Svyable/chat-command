@@ -1,0 +1,17 @@
+# Architecture — 0.1
+
+Single MV3 extension, native ES modules and CSS. Extension UI → validated message boundary → service worker → IndexedDB read/write transaction → pure reducer. UI has no direct write authority. Revision compare-and-swap rejects stale writes from multiple views. All state survives service worker termination. Browser opens exact saved HTTPS ChatGPT URLs; user actions drive all handoffs. No external effect is replayed.
+
+Projects group thread records; teams can cross projects; prompts are independent templates; queue records bind a target thread and exact instruction, priority and effort preference. Queue statuses are manual and distinct from provider state. A handoff/working/review item blocks another handoff in that thread. The queue never sends. Blocking and requeueing requires explicit reconciliation. Backup import validates entity references and pauses execution.
+
+## Roadmap trace
+- Side panel/dashboard, registry/search/pin, filters, selection and pagination: implemented.
+- Chat and Work: user-registered URLs with explicit mode; authenticated smoke test pending.
+- Queue, priority, manual status, notes, teams, prompts, inbox: implemented.
+- Persistence and restart safety: IndexedDB; browser acceptance pending.
+- Backup: versioned JSON replacement with confirmation; direct legacy PM import not yet supported.
+- Chrome grouping and dashboard command: implemented; group/window restoration and automatic discovery deferred.
+- No automatic dispatch, programmatic response harvesting, or unauthorized provider integration.
+
+## Next gates
+Test Chrome 120+ authenticated Chat and Work separately. Verify copied instructions and exact target URL, no unintended side effects, multi-view conflicts, DB restore, a large synthetic registry, and no data transmission. Improve storage normalization and query paging after measurement. Add explicit legacy import mapping rather than guessing PM schema. Decide license and review relevant terms before public distribution.
