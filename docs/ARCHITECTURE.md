@@ -21,3 +21,5 @@ Project records optionally store repository identity, website and last public Gi
 
 ## v0.3 browser discovery
 Strict URL classification for project and conversation routes. Explicit import of browser metadata and user-provided links, no ChatGPT DOM reading. Optional history permission only on user action, local project-scoped filter. In-memory tab observations poll only when UI visible, do not change task statuses. Recent order is explicit ordered list first, browser last visit second. Do not equate loaded tabs with generation.
+
+Native project assistance is a narrowly scoped, explicitly invoked optional scripting action: recognize one visible New project control and one recognized project dialog/name input, click the opening control once, preserve existing drafts, fill the name, and stop before Create. No site polling, no model output extraction, no private endpoint, no automatic retry. The authenticated native dialog shape is not yet verified.

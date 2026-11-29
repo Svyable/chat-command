@@ -31,9 +31,11 @@
     }
   },
   "optional_host_permissions": [
-    "https://api.github.com/*"
+    "https://api.github.com/*",
+    "https://chatgpt.com/*"
   ],
   "optional_permissions": [
-    "history"
+    "history",
+    "scripting"
   ]
 }

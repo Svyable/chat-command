@@ -1,3 +1,4 @@
+import {prepareNativeProject} from "./native-project.js";
 import {classify,projectRows,activityFor,titleOf} from "./project-browser.js";
 import {read,write} from "./database.js";
 import {url} from "./model.js";
@@ -43,10 +44,25 @@ async function handle(m){
     const state=await read(),tabs=await chrome.tabs.query({url:"https://chatgpt.com/*"});
     return {observedAt:new Date().toISOString(),rows:activityFor(state.threads,tabs)};
   }
-  if(m.type==="native-project"){
-    // User initiates navigation; the native project creation dialog remains user-operated.
-    const result=await serializeOpen(()=>openTarget("https://chatgpt.com"));return result;
-  }
+  if(m.type==="native-project")return serializeOpen(async()=>{
+    if(typeof m.name!=="string"||!m.name.trim()||m.name.length>200)throw Error("Enter a project name (up to 200 characters)");
+    const [active]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+    const valid=t=>{try{return new URL(t?.url).origin==="https://chatgpt.com"}catch{return false}};
+    const target=valid(active)?{tabId:active.id}:await openTarget("https://chatgpt.com");
+    if(!m.assist)return {...target,state:"manual"};
+    if(!await chrome.permissions.contains({permissions:["scripting"],origins:["https://chatgpt.com/*"]}))return {...target,state:"manual"};
+    try{
+      for(let i=0;i<40;i++){
+        const tab=await chrome.tabs.get(target.tabId);
+        if(tab.status==="complete"&&valid(tab)){
+          const result=await chrome.scripting.executeScript({target:{tabId:target.tabId},func:prepareNativeProject,args:[m.name.trim()]});
+          return {...target,state:result[0]?.result?.state||"unverified"};
+        }
+        await new Promise(r=>setTimeout(r,100));
+      }
+      return {...target,state:"page-not-ready"};
+    }catch{return {...target,state:"unverified"};}
+  });
   if(m.type==="active"){
     const tabs=await chrome.tabs.query({active:true,lastFocusedWindow:true});const t=tabs[0];
     if(!t?.url)throw Error("Open a ChatGPT tab first");

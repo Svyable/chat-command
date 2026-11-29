@@ -1,3 +1,4 @@
+import {prepareNativeProject} from "../src/native-project.js";
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
 import {mkdtemp,rm,readFile,mkdir} from "node:fs/promises";
@@ -34,6 +35,18 @@ assert.ok(tabUrls.includes("https://chatgpt.com/c/fixture"));assert.ok(tabUrls.i
 await page.getByRole("button",{name:"Pause queue",exact:true}).click();await page.getByRole("button",{name:"Resume queue",exact:true}).waitFor();
 await page.reload();await page.getByRole("heading",{name:"Projects",exact:true}).waitFor();await page.getByRole("heading",{name:"Fixture project",exact:true}).waitFor();await nav(page,"Queue").click();await page.getByRole("button",{name:"Resume queue",exact:true}).waitFor();assert.deepEqual(errors,[]);
 console.log("Chromium extension smoke passed: project/repo mapping, two threads, batch opening, queue, persistence, pause.");
+// Project-aware browser import, without any site extraction.
+const scoped=await context.newPage();await scoped.goto("https://chatgpt.com/g/g-p-fixture/c/scoped-test");
+await page.bringToFront();const imported=await page.evaluate(async()=>chrome.runtime.sendMessage({type:"project-import",url:"https://chatgpt.com/g/g-p-fixture/project",history:false}));
+assert.equal(imported.ok,true);assert.equal(imported.data.found,1);assert.equal(imported.data.state.projects[0].repo,"svyable/chat-command");assert.ok(imported.data.state.threads.some(t=>t.url.endsWith("/c/scoped-test")));
+const tabs=await page.evaluate(async()=>chrome.runtime.sendMessage({type:"tab-activity"}));assert.equal(tabs.ok,true);assert.ok(tabs.data.rows.some(t=>t.open));
+// Offline native dialog fixture tests UI preparation only; never create a real project.
+const fixture=await context.newPage();await fixture.goto("https://chatgpt.com/");
+await fixture.setContent('<button id="new">New project</button><dialog aria-label="New project" id="dialog"><input aria-label="Project name"><button id="create">Create</button></dialog>');
+await fixture.evaluate(()=>{document.querySelector("#new").onclick=()=>document.querySelector("#dialog").showModal();globalThis.created=0;document.querySelector("#create").onclick=()=>globalThis.created++});
+assert.equal((await fixture.evaluate(prepareNativeProject,"Fixture new project")).state,"prepared");assert.equal(await fixture.locator("input").inputValue(),"Fixture new project");assert.equal(await fixture.evaluate(()=>globalThis.created),0);assert.equal((await fixture.evaluate(prepareNativeProject,"Second")).state,"dialog-already-open");
+await fixture.close();await scoped.close();
+console.log("Browser import and bounded native project form fixture passed.");
 // Serve only known docs assets locally, then exercise the exact synchronized extension UI.
 server=createServer(async(req,res)=>{try{const path=new URL(req.url,"http://localhost").pathname;const relative=path==="/"?"index.html":path.slice(1);if(!/^(?:demo\/)?[a-zA-Z0-9_.-]+$/.test(relative))throw Error("bad path");const type={".html":"text/html",".js":"text/javascript",".css":"text/css"}[extname(relative)]||"text/plain";res.writeHead(200,{"Content-Type":type});res.end(await readFile(join(root,"docs",relative)));}catch{res.writeHead(404);res.end("Not found");}});
 await new Promise(r=>server.listen(0,"127.0.0.1",r));const web=await context.newPage();const webErrors=[];web.on("pageerror",e=>webErrors.push(e.message));await web.goto("http://127.0.0.1:"+server.address().port);await web.locator("#demo").scrollIntoViewIfNeeded();const frame=web.frameLocator("iframe");
