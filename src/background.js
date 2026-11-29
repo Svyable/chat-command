@@ -3,6 +3,8 @@ import {url} from "./model.js";
 import {fetchSnapshot} from "./github.js";
 chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:true}).catch(console.warn);
 const own=chrome.runtime.getURL("");
+let openTail=Promise.resolve();
+function serializeOpen(fn){const result=openTail.then(fn);openTail=result.catch(()=>{});return result;}
 async function openTarget(target,group,activate=true){
   const href=url(target),tabs=await chrome.tabs.query({url:"https://chatgpt.com/*"});
   const existing=tabs.find(t=>{try{return url(t.url)===href}catch{return false}});
@@ -21,8 +23,8 @@ async function handle(m){
     if(!t?.url)throw Error("Open a ChatGPT tab first");
     return {url:url(t.url),name:(t.title||"ChatGPT").replace(/ - ChatGPT$/,"")};
   }
-  if(m.type==="open")return openTarget(m.url,m.group);
-  if(m.type==="open-batch"){
+  if(m.type==="open")return serializeOpen(()=>openTarget(m.url,m.group));
+  if(m.type==="open-batch")return serializeOpen(async()=>{
     const state=await read();if(state.paused)throw Error("Resume queue first");
     if(!Array.isArray(m.ids)||m.ids.length<1||m.ids.length>10||new Set(m.ids).size!==m.ids.length)throw Error("Choose 1–10 distinct threads");
     const result=[];
@@ -32,7 +34,7 @@ async function handle(m){
       const p=state.projects.find(x=>x.id===t.projectId);
       try{const tab=await openTarget(t.url,p?"CC · "+p.name:undefined,false);result.push({id,ok:true,...tab});}catch(e){result.push({id,ok:false,error:e.message});}
     }return result;
-  }
+  });
   if(m.type==="github-refresh"){
     const state=await read(),p=state.projects.find(x=>x.id===m.id);
     if(!p?.repo)throw Error("Link a repository first");

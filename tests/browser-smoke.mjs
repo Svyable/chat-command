@@ -1,21 +1,42 @@
-import {chromium} from "playwright";import assert from "node:assert/strict";import {mkdtemp,rm} from "node:fs/promises";import {tmpdir} from "node:os";import {join,resolve} from "node:path";
+import {chromium} from "playwright";
+import assert from "node:assert/strict";
+import {mkdtemp,rm,readFile,mkdir} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join,resolve,extname} from "node:path";
+import {createServer} from "node:http";
 const profile=await mkdtemp(join(tmpdir(),"cc-browser-"));const root=resolve(".");
-let context;
+let context,server;
 try{
 context=await chromium.launchPersistentContext(profile,{channel:"chromium",headless:true,args:["--disable-extensions-except="+root,"--load-extension="+root]});
+await context.route("https://chatgpt.com/**",route=>route.fulfill({contentType:"text/html",body:"<html><title>Offline conversation fixture</title><body>No live ChatGPT requests.</body></html>"}));
 let worker=context.serviceWorkers()[0];if(!worker)worker=await context.waitForEvent("serviceworker");
 const id=new URL(worker.url()).host;const href="chrome-extension://"+id+"/src/index.html?view=dashboard";
 const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));await page.goto(href);
+const nav=(p,name)=>p.getByRole("navigation").getByRole("button",{name,exact:true});
 await page.getByRole("heading",{name:"Projects",exact:true}).waitFor();
 await page.getByRole("button",{name:"+ Project",exact:true}).click();
-await page.locator("#edit-name").fill("Fixture project");await page.locator("#edit-url").fill("https://chatgpt.com/g/g-p-fixture/project");await page.getByRole("button",{name:"Save",exact:true}).click();
-await page.getByText("Fixture project",{exact:true}).waitFor();
-await page.getByRole("navigation").getByRole("button",{name:"Threads",exact:true}).click();
-await page.getByRole("button",{name:"+ Thread",exact:true}).click();await page.locator("#edit-name").fill("Fixture chat");await page.locator("#edit-url").fill("https://chatgpt.com/c/fixture");await page.locator("#edit-mode").selectOption("chat");await page.getByRole("button",{name:"Save",exact:true}).click();
-await page.getByRole("checkbox",{name:"Select Fixture chat"}).check();await page.getByRole("textbox",{name:"Instruction",exact:true}).fill("Fixture instruction");
+await page.locator("#edit-name").fill("Fixture project");await page.locator("#edit-url").fill("https://chatgpt.com/g/g-p-fixture/project");await page.locator("#edit-repo").fill("svyable/chat-command");await page.locator("#edit-page").fill("https://svyable.github.io/chat-command/");await page.getByRole("button",{name:"Save",exact:true}).click();
+await page.getByRole("heading",{name:"Fixture project",exact:true}).waitFor();
+await nav(page,"Threads").click();
+for(const [name,slug,mode] of [["Fixture chat","fixture","chat"],["Fixture work","fixture-work","work"]]){
+await page.getByRole("button",{name:"+ Thread",exact:true}).click();await page.locator("#edit-name").fill(name);await page.locator("#edit-url").fill("https://chatgpt.com/c/"+slug);await page.locator("#edit-projectId").selectOption({label:"Fixture project"});await page.locator("#edit-mode").selectOption(mode);await page.getByRole("button",{name:"Save",exact:true}).click();
+await page.getByRole("checkbox",{name:"Select "+name}).waitFor();
+}
+await page.getByRole("button",{name:"Select filtered",exact:true}).click();
+await page.getByRole("textbox",{name:"Instruction",exact:true}).fill("Fixture instruction");
 page.once("dialog",d=>d.accept());await page.getByRole("button",{name:"Queue instructions",exact:true}).click();
-await page.getByRole("heading",{name:"Queue",exact:true}).waitFor();await page.getByText("Fixture instruction",{exact:true}).waitFor();
+await page.getByRole("heading",{name:"Queue",exact:true}).waitFor();await page.getByText("Fixture instruction",{exact:true}).first().waitFor();
+assert.equal(await page.getByText("Fixture instruction",{exact:true}).count(),2);
+page.once("dialog",d=>d.accept());await page.getByRole("button",{name:"Open next 2 threads",exact:true}).click();
+await page.getByText("Opened or reused: 2/2 threads. Submit instructions manually.",{exact:true}).waitFor();
+const tabUrls=await worker.evaluate(async()=> (await chrome.tabs.query({url:"https://chatgpt.com/*"})).map(t=>t.url||t.pendingUrl));
+assert.ok(tabUrls.includes("https://chatgpt.com/c/fixture"));assert.ok(tabUrls.includes("https://chatgpt.com/c/fixture-work"));
 await page.getByRole("button",{name:"Pause queue",exact:true}).click();await page.getByRole("button",{name:"Resume queue",exact:true}).waitFor();
-await page.reload();await page.getByRole("heading",{name:"Projects",exact:true}).waitFor();await page.getByText("Fixture project",{exact:true}).waitFor();await page.getByRole("navigation").getByRole("button",{name:"Queue",exact:true}).click();await page.getByRole("button",{name:"Resume queue",exact:true}).waitFor();assert.deepEqual(errors,[]);
-console.log("Chromium extension smoke passed: registry, queue, persistence, pause.");
-}finally{await context?.close();await rm(profile,{recursive:true,force:true})}
+await page.reload();await page.getByRole("heading",{name:"Projects",exact:true}).waitFor();await page.getByRole("heading",{name:"Fixture project",exact:true}).waitFor();await nav(page,"Queue").click();await page.getByRole("button",{name:"Resume queue",exact:true}).waitFor();assert.deepEqual(errors,[]);
+console.log("Chromium extension smoke passed: project/repo mapping, two threads, batch opening, queue, persistence, pause.");
+// Serve only known docs assets locally, then exercise the exact synchronized extension UI.
+server=createServer(async(req,res)=>{try{const path=new URL(req.url,"http://localhost").pathname;const relative=path==="/"?"index.html":path.slice(1);if(!/^(?:demo\/)?[a-zA-Z0-9_.-]+$/.test(relative))throw Error("bad path");const type={".html":"text/html",".js":"text/javascript",".css":"text/css"}[extname(relative)]||"text/plain";res.writeHead(200,{"Content-Type":type});res.end(await readFile(join(root,"docs",relative)));}catch{res.writeHead(404);res.end("Not found");}});
+await new Promise(r=>server.listen(0,"127.0.0.1",r));const web=await context.newPage();const webErrors=[];web.on("pageerror",e=>webErrors.push(e.message));await web.goto("http://127.0.0.1:"+server.address().port);await web.locator("#demo").scrollIntoViewIfNeeded();const frame=web.frameLocator("iframe");
+await frame.getByRole("heading",{name:"Projects",exact:true}).waitFor();await frame.getByRole("button",{name:"Manage threads",exact:true}).click();await frame.getByRole("heading",{name:"Threads",exact:true}).waitFor();await frame.getByRole("button",{name:"Select filtered",exact:true}).click();await frame.getByRole("textbox",{name:"Instruction",exact:true}).fill("Website smoke instruction");web.once("dialog",d=>d.accept());await frame.getByRole("button",{name:"Queue instructions",exact:true}).click();await frame.getByRole("heading",{name:"Queue",exact:true}).waitFor();await frame.getByText("Website smoke instruction",{exact:true}).first().waitFor();assert.equal(await frame.getByText("Website smoke instruction",{exact:true}).count(),5);
+await mkdir("dist",{recursive:true});await web.screenshot({path:"dist/pages-home.png",fullPage:true});assert.deepEqual(webErrors,[]);console.log("Pages sandbox smoke passed: real UI, multi-thread queue, sample HUD.");
+}finally{await context?.close();if(server)await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true})}

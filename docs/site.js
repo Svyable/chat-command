@@ -1,2 +1,6 @@
+import {fetchSnapshot} from "./demo/github.js";
 if("IntersectionObserver" in window&&!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("js");const observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add("visible");observer.unobserve(entry.target)}},{threshold:.08});document.querySelectorAll(".reveal").forEach(n=>observer.observe(n));}
 document.querySelector("#reset").addEventListener("click",()=>{document.querySelector("iframe").src="demo/index.html?reset="+Date.now()});
+
+const live=document.querySelector("#live-refresh");
+live.addEventListener("click",async()=>{live.disabled=true;const status=document.querySelector("#live-status");status.textContent="Fetching public GitHub data…";try{const g=await fetchSnapshot("svyable/chat-command");document.querySelector("#live-issues").textContent=g.issues??"Unavailable";document.querySelector("#live-pulls").textContent=g.pulls??"Unavailable";document.querySelector("#live-ci").textContent=g.ci;status.textContent="Fetched "+new Date(g.fetchedAt).toLocaleString();}catch(e){status.textContent="Refresh failed: "+e.message+" (previous values, if any, are stale).";}finally{live.disabled=false;}});

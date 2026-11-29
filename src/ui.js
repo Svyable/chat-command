@@ -44,11 +44,13 @@ function hud(p){
   p.repo?div("repo-hud",div("section-head",link(p.repo,"https://github.com/"+p.repo),button("Refresh GitHub",()=>refreshGithub(p))),g?div("",div("stats",metric("Open issues",g.issues),metric("Open PRs",g.pulls),metric("Stars",g.stars)),small("Latest workflow: "+g.ci+" · branch: "+g.branch),small(g.commit?g.commit.slice(0,7)+" · "+g.commitTitle:"Commit unavailable"),small((demo?"Sample snapshot: ":"Fetched: ")+new Date(g.fetchedAt).toLocaleString())):small("No snapshot yet. Refresh to load public GitHub data."),div("toolbar",link("Issues","https://github.com/"+p.repo+"/issues"),link("Pull requests","https://github.com/"+p.repo+"/pulls"),link("Actions","https://github.com/"+p.repo+"/actions"),...(p.page||g?.homepage?[link("Website",p.page||g.homepage)]:[]))):div("",small("Connect a GitHub repository and optional project page."),button("Connect repository",()=>projectEditor(p))),
   div("actions",button("Manage threads",()=>{projectFilter=p.id;teamFilter="";go("Threads")},"primary")));
 }
+let openingBatch=false;
 async function openBatch(ids){
+  if(openingBatch)throw Error("A tab launch is already in progress");
   if(!ids.length||ids.length>10)throw Error("Select 1–10 conversations per launch");
   if(!confirm("Open "+ids.length+" registered conversations? No messages will be sent."))return;
-  const results=await rpc("open-batch",{ids});const count=results.filter(x=>x.ok).length;
-  notify((demo?"Simulated opening: ":"Opened or reused: ")+count+"/"+ids.length+" threads. Submit instructions manually.");
+  openingBatch=true;try{const results=await rpc("open-batch",{ids});const count=results.filter(x=>x.ok).length;
+  notify((demo?"Simulated opening: ":"Opened or reused: ")+count+"/"+ids.length+" threads. Submit instructions manually.");}finally{openingBatch=false;}
 }
 function projects(){const rows=search([...state.projects].sort((a,b)=>Number(b.pinned)-Number(a.pinned)||a.name.localeCompare(b.name)),query);const counts=new Map();for(const t of state.threads)counts.set(t.projectId,(counts.get(t.projectId)||0)+1);return div("",head("Projects","Your registered ChatGPT projects."),div("toolbar",button("+ Project",()=>projectEditor(),"primary"),button("Register active tab",()=>capture("project"))),searchBox("Find a project"),...(rows.length?[hud(rows[0])]:[]),card(paginate(rows,p=>div("line",div("grow",el("strong",{text:(p.pinned?"★ ":"")+p.name}),small((counts.get(p.id)||0)+" conversations")),button("HUD",()=>{projectFilter=p.id;go("Threads")}),button("Open",()=>open(p)),button("Edit",()=>projectEditor(p)),button("×",()=>confirmRemove("projects",p.id),"danger")))))}
 function threads(){
