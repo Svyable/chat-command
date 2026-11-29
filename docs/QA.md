@@ -33,3 +33,5 @@ Automated tests are domain-level only; they do not establish production ChatGPT 
 - Paste ordered links; select recent count; verify exact preview. Native project creation remains user operated.
 
 - Native form assist: optional scripting permission, exact recognized control, name filled, no Create click; ambiguous/missing controls and existing dialogs/drafts must fall back safely. Test in a signed-in disposable project before recommending.
+
+- Recent count accepts an integer from 1 to 1000, not only preset values. Verify invalid and unavailable counts do not queue anything.
