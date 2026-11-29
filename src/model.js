@@ -95,6 +95,34 @@ export function reduce(previous,c){
       if(k==="queue"&&!["done","cancelled"].includes(get(s,k,p.id).state))throw Error("Finish or cancel item first");
       s[k]=s[k].filter(x=>x.id!==p.id);break;
     }
+    case "legacy.import":{
+      const b=p.exportData;
+      if(b?.kind!=="pm-project-board"||b.schema!==1||!/^g-p-[a-zA-Z0-9-]{1,128}$/.test(b.projectId)||!b.board||b.board.version!==1)throw Error("Unsupported PM board export");
+      const board=b.board, tasks=board.tasks;
+      if(!Array.isArray(tasks)||tasks.length>500||!board.threads||typeof board.threads!=="object"||Array.isArray(board.threads)||Object.keys(board.threads).length>1000)throw Error("Invalid PM board");
+      const base="https://chatgpt.com/g/"+b.projectId, projectUrl=base+"/project";
+      let project=s.projects.find(x=>x.url===projectUrl);
+      const notes=[board.mission,board.objective,board.nextAction].filter(Boolean).join("\n\n");
+      if(!project){project={id:uid(),updated:now(),name:required(p.name),url:projectUrl,notes:txt(notes),pinned:false};s.projects.push(project);}
+      const byChat=new Map(Object.entries(board.threads));
+      for(const task of tasks){
+        if(!task||typeof task.title!=="string")throw Error("Invalid PM task");
+        if(task.chatId&&!byChat.has(task.chatId))byChat.set(task.chatId,{});
+      }
+      for(const [cid,info] of byChat){
+        if(!/^[a-zA-Z0-9-]{1,128}$/.test(cid)||!info||typeof info!=="object")throw Error("Invalid PM conversation");
+        const href=base+"/c/"+cid;
+        if(s.threads.some(t=>t.url===href))continue;
+        const linked=tasks.filter(t=>t.chatId===cid).map(t=>[t.title,t.status,t.priority,t.due,t.milestone?"milestone":"",t.notes].filter(Boolean).join(" · ")).join("\n");
+        const status={untriaged:"unknown",working:"working",waiting:"review",blocked:"blocked",done:"done"}[info.status]||"unknown";
+        const combined=[info.notes,linked?"Imported PM tasks (notes only):\n"+linked:""].filter(Boolean).join("\n\n");
+        add("threads",{name:required(info.label||"PM thread "+cid),url:href,projectId:project.id,mode:"unknown",status,notes:txt(combined),tags:["imported-pm"]});
+      }
+      const unlinked=tasks.filter(t=>!t.chatId).map(t=>[t.title,t.status,t.priority,t.due,t.notes].filter(Boolean).join(" · ")).join("\n");
+      const marker="Imported PM unlinked tasks:\n"+unlinked;
+      if(unlinked&&!project.notes.includes(marker))edit(project,{notes:txt([project.notes,marker].filter(Boolean).join("\n\n"))});
+      s.paused=true;break;
+    }
     case "backup.replace":{
       const incoming=validate(structuredClone(p.state));
       Object.assign(s,incoming);s.paused=true;

@@ -9,9 +9,9 @@ Projects group thread records; teams can cross projects; prompts are independent
 - Chat and Work: user-registered URLs with explicit mode; authenticated smoke test pending.
 - Queue, priority, manual status, notes, teams, prompts, inbox: implemented.
 - Persistence and restart safety: IndexedDB; browser acceptance pending.
-- Backup: versioned JSON replacement with confirmation; direct legacy PM import not yet supported.
+- Backup: versioned JSON replacement with confirmation; PM v0.13 board import converts tracked/linked threads and tasks into local records and notes without creating executable jobs.
 - Chrome grouping and dashboard command: implemented; group/window restoration and automatic discovery deferred.
 - No automatic dispatch, programmatic response harvesting, or unauthorized provider integration.
 
 ## Next gates
-Test Chrome 120+ authenticated Chat and Work separately. Verify copied instructions and exact target URL, no unintended side effects, multi-view conflicts, DB restore, a large synthetic registry, and no data transmission. Improve storage normalization and query paging after measurement. Add explicit legacy import mapping rather than guessing PM schema. Decide license and review relevant terms before public distribution.
+Test Chrome 120+ authenticated Chat and Work separately. Verify copied instructions and exact target URL, no unintended side effects, multi-view conflicts, DB restore, a large synthetic registry, and no data transmission. Improve storage normalization and query paging after measurement. Extend legacy migration to fleet and run-history exports only when supported source formats are available. Decide license and review relevant terms before public distribution.
