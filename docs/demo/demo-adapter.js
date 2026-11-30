@@ -21,6 +21,7 @@ case "project-context":data={projectUrl:project.url,name:project.name};break;
 case "project-import":{const p=state.projects.find(p=>p.url===m.url);if(!p)apply("project.import-browser",{url:m.url,name:m.name||"Demo project",rows:[]});const current=state.projects.find(p=>p.url===m.url);data={state,found:state.threads.filter(t=>t.projectId===current.id).length,history:!!m.history};break;}
 case "unassigned-candidates":data=[{url:"https://chatgpt.com/c/demo-unassigned",name:"Unassigned sample conversation",visited:new Date().toISOString(),source:"ordered-links"}];break;
 case "tab-activity":data={observedAt:new Date().toISOString(),rows:activityFor(state.threads,[{url:state.threads[0]?.url,status:"complete",active:true}])};break;
+case "prepare-draft":data={state:"prepared"};break;
 case "native-project":data={tabId:1,state:"prepared"};break;
 case "active":data={name:"Demo conversation",url:"https://chatgpt.com/c/demo-new"};break;
 case "open":data={tabId:1};break;

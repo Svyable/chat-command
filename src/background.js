@@ -1,3 +1,4 @@
+import {prepareNativeDraft} from "./native-draft.js";
 import {prepareNativeProject} from "./native-project.js";
 import {classify,projectRows,activityFor,titleOf,unassignedCandidates,sameThread} from "./project-browser.js";
 import {read,write} from "./database.js";
@@ -48,6 +49,24 @@ async function handle(m){
     const state=await read(),tabs=await chrome.tabs.query({url:"https://chatgpt.com/*"});
     return {observedAt:new Date().toISOString(),rows:activityFor(state.threads,tabs)};
   }
+  if(m.type==="prepare-draft")return serializeOpen(async()=>{
+    const state=await read(),q=state.queue.find(x=>x.id===m.id);
+    if(state.paused||q?.state!=="ready")throw Error("Queue is paused or instruction is not ready");
+    if(state.queue.some(x=>x.id!==q.id&&x.threadId===q.threadId&&["handed-off","working","review"].includes(x.state)))throw Error("This thread has active work");
+    const t=state.threads.find(x=>x.id===q.threadId);
+    if(!t||classify(t.url)?.kind!=="thread")throw Error("Conversation URL is not recognized");
+    const p=state.projects.find(x=>x.id===t.projectId);
+    const target=await openTarget(t.url,p?"CC · "+p.name:undefined);
+    if(!await chrome.permissions.contains({permissions:["scripting"],origins:["https://chatgpt.com/*"]}))return {state:"permission-not-granted"};
+    for(let i=0;i<50;i++){
+      const tab=await chrome.tabs.get(target.tabId);
+      if(tab.status==="complete"&&sameThread(t.url,tab.url)){
+        try{const result=await chrome.scripting.executeScript({target:{tabId:target.tabId},func:prepareNativeDraft,args:[t.url,q.text]});return result[0]?.result||{state:"unverified"};}catch{return {state:"unverified"};}
+      }
+      await new Promise(r=>setTimeout(r,100));
+    }
+    return {state:"target-not-ready"};
+  });
   if(m.type==="native-project")return serializeOpen(async()=>{
     if(typeof m.name!=="string"||!m.name.trim()||m.name.length>200)throw Error("Enter a project name (up to 200 characters)");
     const [active]=await chrome.tabs.query({active:true,lastFocusedWindow:true});

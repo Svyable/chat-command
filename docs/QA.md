@@ -35,3 +35,8 @@ Automated tests are domain-level only; they do not establish production ChatGPT 
 - Native form assist: optional scripting permission, exact recognized control, name filled, no Create click; ambiguous/missing controls and existing dialogs/drafts must fall back safely. Test in a signed-in disposable project before recommending.
 
 - Recent count accepts an integer from 1 to 1000, not only preset values. Verify invalid and unavailable counts do not queue anything.
+
+## v0.3.1
+- Change Light/Dark/System in toolbar and reload; verify appearance persists.
+- Import a user-provided JSON file or review open unassigned tabs; verify selection defaults empty, explicit project assignment and no message body retained.
+- Fill draft: exact thread identity, unique composer, existing draft preservation, no Send click, and graceful fallback in unknown UI.
