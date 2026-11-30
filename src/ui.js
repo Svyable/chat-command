@@ -92,13 +92,13 @@ function nativeProject(){
  notify(demo?"Sandbox: native creation simulated.":r.state==="prepared"?"Native form prepared. Review it, click Create, then import the active project.":"Opened ChatGPT. Native form not verified ("+r.state+"). Use New project manually; no Create click was attempted.");
  });
 }
-function recentInput(){const n=el("input",{type:"number",min:"1",max:"1000",step:"1","aria-label":"Recent thread count",title:"Number of recent threads"});n.value=recentCount;n.oninput=()=>recentCount=n.value;return n;}
+function recentInput(){const n=el("input",{type:"number",min:"1",max:"1000",step:"1","aria-label":"Recent thread count",title:"Number of recent threads"});n.value=recentCount;n.oninput=()=>recentCount=n.value;n.onchange=()=>recentCount=n.value;return n;}
 function chooseRecent(p){
  if(!p)throw Error("Select a project first");
- const rows=recentThreads(state.threads,p.id,Number(recentCount));
+ const countInput=$("#app input[aria-label='Recent thread count']");const count=Number(countInput?.value??recentCount);const rows=recentThreads(state.threads,p.id,count);
  if(!rows.length)throw Error("No dated browser visits or ordered links. Import project conversations first.");
  selected=new Set(rows.map(t=>t.id));threadStatus="";threadMode="";teamFilter="";tabFilter="";query="";page=0;targetsExpanded=true;if(!instruction.trim())instruction=state.prompts.find(p=>p.name==="Proceed methodically")?.text||"";render();
- const target=$("#app .sticky-command textarea");target?.scrollIntoView({block:"center"});target?.focus({preventScroll:true});
+ const target=$("#app .sticky-command textarea");target?.scrollIntoView({block:"nearest",behavior:"instant"});target?.focus({preventScroll:true});
  notify("Selected "+rows.length+" by imported order or available recency metadata.");
 }
 function activityLabel(t){const a=activity.get(t.id);if(!observedAt||!a)return "Unknown";return a.discarded?"Discarded":a.loading?"Loading":a.focused?"Focused":a.open?"Open":"Closed";}
