@@ -18,8 +18,8 @@ jobs:
       - run: npm run package
       - uses: actions/upload-artifact@v4
         with:
-          name: chat-command-0.3.0
-          path: dist/chat-command-0.3.0.zip
+          name: chat-command-0.3.1
+          path: dist/chat-command-0.3.1.zip
   browser:
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.56.1-noble

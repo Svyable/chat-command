@@ -54,3 +54,30 @@ export function activityFor(threads,tabs){
  return {id:t.id,open,loaded,focused:matches.some(tab=>tab.active&&!tab.discarded),loading:matches.some(tab=>!tab.discarded&&tab.status==="loading"),discarded:open&&matches.every(tab=>tab.discarded===true)};
  });
 }
+
+export function unassignedCandidates(tabs,threads){
+ const rows=new Map();
+ for(const tab of tabs){
+  const r=classify(tab.url);if(r?.kind!=="thread"||r.projectId||threads.some(t=>sameThread(t.url,r.url)))continue;
+  const stamp=Number.isFinite(tab.lastAccessed)&&tab.lastAccessed>0?new Date(tab.lastAccessed).toISOString():"";
+  rows.set(r.conversationId,{url:r.url,name:titleOf(tab.title,"Thread "+r.conversationId),visited:stamp,source:"ordered-links"});
+ }
+ return [...rows.values()].sort((a,b)=>b.visited.localeCompare(a.visited)||a.name.localeCompare(b.name));
+}
+// Parse only conversation metadata from a user-selected export file. No messages are stored.
+// Membership is NOT inferred from an export's arbitrary project-like fields.
+export function exportCandidates(data){
+ const list=Array.isArray(data)?data:Array.isArray(data?.conversations)?data.conversations:null;
+ if(!list)throw Error("Expected a conversation JSON array. Extract conversations.json from your export first.");
+ const rows=new Map();
+ for(const row of list){
+  const id=row?.conversation_id||row?.id;
+  if(typeof id!=="string"||!/^[a-zA-Z0-9-]{1,128}$/.test(id))continue;
+  const name=typeof row.title==="string"&&row.title.trim()?row.title.trim().slice(0,200):"Thread "+id;
+  const seconds=Number(row.update_time??row.create_time);
+  const visited=Number.isFinite(seconds)&&seconds>0&&seconds<8640000000000?new Date(seconds*1000).toISOString():"";
+  rows.set(id,{url:"https://chatgpt.com/c/"+id,name,visited,source:"ordered-links"});
+ }
+ if(!rows.size)throw Error("No recognized conversation metadata in this file.");
+ return [...rows.values()].sort((a,b)=>b.visited.localeCompare(a.visited)||a.name.localeCompare(b.name));
+}

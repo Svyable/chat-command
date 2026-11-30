@@ -59,7 +59,7 @@ export function reduce(previous,c){
       if(!Array.isArray(p.rows)||p.rows.length>1000)throw Error("Import limited to 1,000 links per batch");
       let project=s.projects.find(x=>x.url===route.url);
       if(!project){project={id:uid(),updated:now(),name:required(p.name||"ChatGPT project"),url:route.url,notes:"",pinned:false,repo:"",page:"",github:null};s.projects.push(project);}
-      const ordered=p.rows.some(x=>x.source==="ordered-links");
+      const ordered=p.rows.some(x=>x.source==="ordered-links")&&p.preserveOrder!==true;
       if(ordered)for(const t of s.threads.filter(t=>t.projectId===project.id))delete t.recentRank;
       let rank=0;
       for(const row of p.rows){
@@ -84,7 +84,8 @@ export function reduce(previous,c){
     case "thread.save":{
       const projectId=p.projectId||null;if(projectId)get(s,"projects",projectId);
       const v={name:required(p.name),url:url(p.url),projectId,mode:one(p.mode||"unknown",MODES),status:one(p.status||"idle",STATUSES),notes:txt(p.notes||""),tags:list(p.tags||[]).map(x=>required(x,60))};
-      const old=p.id?get(s,"threads",p.id):s.threads.find(x=>x.url===v.url);
+      const old=p.id?get(s,"threads",p.id):s.threads.find(x=>x.url===v.url||sameThread(x.url,v.url));
+      if(old?.projectId&&projectId&&old.projectId!==projectId&&!p.id)throw Error("Conversation already belongs to another local project. Edit it explicitly.");
       if(old)edit(old,v);else add("threads",v);break;
     }
     case "thread.status":for(const id of ids(s,"threads",p.ids))edit(get(s,"threads",id),{status:one(p.status,STATUSES)});break;

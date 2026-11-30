@@ -2,9 +2,12 @@
 
 **Every conversation. Under control.**
 
-A local-first Chrome command center for ChatGPT Chat and Work. Version **0.3.0 candidate**. Independent of OpenAI; no backend, API keys or account.
+A local-first Chrome command center for ChatGPT Chat and Work. Version **0.3.1 candidate**. Independent of OpenAI; no backend, API keys or account.
 
 [Product site and interactive sandbox](https://svyable.github.io/chat-command/) (requires Pages enabled from main /docs).
+
+## v0.3.1 — Usable import and appearance
+Explicit System, Light and Dark themes with neutral surfaces and cobalt accents. Guided import, local browser-tab membership review, user-selected conversation JSON metadata import, clearer empty states and per-item queue preparation. No automatic assignment of unscoped conversation IDs, no page scraping and no automated submission.
 
 ## v0.3 — Browser-aware project import
 Import the active native project, discover matching already-open tabs and optionally import previously visited project-scoped URLs from Chrome history. Paste a newest-first list of conversation links to establish a manual recent order. Use Prompt recent threads to select a batch. Browser activity is polled every ten seconds while the panel is visible; this counts open, focused, loading and discarded tabs, not model generation. Native project creation can optionally open and fill the exact recognized New project dialog using Chrome scripting. The user reviews and clicks Create. If controls are not recognized or permissions declined, fall back to opening ChatGPT and copying the name. Experimental; authenticated UI verification is pending. No page extraction or automated submit. Project inventory may be incomplete, and browser visit order is not server update order.
@@ -35,6 +38,6 @@ v0.2 uses assisted execution, not automated ChatGPT submission or extraction. It
 The repository is a clean implementation, not a renamed PM fork. v0.2 uses native JavaScript and IndexedDB without build dependencies to make unpacked installation transparent. Scale targets and authenticated compatibility are not yet validated. The database uses a single transactional workspace record; benchmark before promising large fleets. No license grant has been chosen.
 
 ## Development
-Node 22+: npm run check, npm test, npm run package (creates dist/chat-command-0.3.0.zip; requires zip CLI). CI runs syntax and domain tests. See docs/QA.md for authenticated acceptance and docs/ARCHITECTURE.md for boundaries and open gates.
+Node 22+: npm run check, npm test, npm run package (creates dist/chat-command-0.3.1.zip; requires zip CLI). CI runs syntax and domain tests. See docs/QA.md for authenticated acceptance and docs/ARCHITECTURE.md for boundaries and open gates.
 
 No private API calls, cookie access, automatic sending, programmatic model-output extraction or usage-limit circumvention. Review current OpenAI terms and Chrome Web Store policies before distribution.

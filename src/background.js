@@ -1,5 +1,5 @@
 import {prepareNativeProject} from "./native-project.js";
-import {classify,projectRows,activityFor,titleOf} from "./project-browser.js";
+import {classify,projectRows,activityFor,titleOf,unassignedCandidates,sameThread} from "./project-browser.js";
 import {read,write} from "./database.js";
 import {url} from "./model.js";
 import {fetchSnapshot} from "./github.js";
@@ -9,7 +9,7 @@ let openTail=Promise.resolve();
 function serializeOpen(fn){const result=openTail.then(fn);openTail=result.catch(()=>{});return result;}
 async function openTarget(target,group,activate=true){
   const href=url(target),tabs=await chrome.tabs.query({url:"https://chatgpt.com/*"});
-  const existing=tabs.find(t=>{try{return url(t.url)===href}catch{return false}});
+  const existing=tabs.find(t=>{try{return url(t.url)===href||sameThread(t.url,href)}catch{return false}});
   let t;
   if(existing){t=existing;if(activate){await chrome.windows.update(existing.windowId,{focused:true});t=await chrome.tabs.update(existing.id,{active:true});}}
   else t=await chrome.tabs.create({url:href,active:activate});
@@ -39,6 +39,10 @@ async function handle(m){
     const name=titleOf(projectTab?.title,m.name||"ChatGPT project");
     const state=await write({type:"project.import-browser",payload:{url:route.url,name,rows}},before.revision);
     return {state,found:rows.length,history:m.history===true};
+  }
+  if(m.type==="unassigned-candidates"){
+    const state=await read(),tabs=await chrome.tabs.query({url:"https://chatgpt.com/*"});
+    return unassignedCandidates(tabs,state.threads);
   }
   if(m.type==="tab-activity"){
     const state=await read(),tabs=await chrome.tabs.query({url:"https://chatgpt.com/*"});
