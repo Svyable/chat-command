@@ -83,6 +83,52 @@ const resumedTabs=await restarted.evaluate(async()=> (await chrome.tabs.query({u
 assert.equal(resumedTabs,0,"Startup must not reopen fixture conversation tabs");
 assert.deepEqual(restartErrors,[]);
 console.log("Chromium restart passed: persisted workspace, theme and paused queue; no automatic tab opening at startup.");
+// Exercise worker suspension without restarting the browser, using CDP's
+// stopWorker command (the same target remains, like natural MV3 idle eviction).
+const control=await context.newPage();
+for(const tab of context.pages()){if(tab!==control)await tab.close();}
+const cdp=await context.newCDPSession(control);
+const workerScript="chrome-extension://"+id+"/src/background.js";
+function workerVersion(predicate){
+  return new Promise((resolve,reject)=>{
+    const event="ServiceWorker.workerVersionUpdated";
+    const timer=setTimeout(()=>{cdp.off(event,handler);reject(Error("Timed out waiting for extension worker lifecycle event"));},15000);
+    function handler({versions}){
+      const match=versions.find(v=>v.scriptURL===workerScript&&predicate(v));
+      if(match){clearTimeout(timer);cdp.off(event,handler);resolve(match);}
+    }
+    cdp.on(event,handler);
+  });
+}
+try{
+  const versionPromise=workerVersion(v=>v.status==="activated");
+  const [,version]=await Promise.all([cdp.send("ServiceWorker.enable"),versionPromise]);
+  if(version.runningStatus!=="stopped"){
+    const stopped=workerVersion(v=>v.versionId===version.versionId&&v.runningStatus==="stopped");
+    await Promise.all([cdp.send("ServiceWorker.stopWorker",{versionId:version.versionId}),stopped]);
+  }else{
+    // Do not pass merely because a worker was already idle: wake it, then
+    // demonstrate a deliberate stop before testing recovery.
+    const running=workerVersion(v=>v.versionId===version.versionId&&v.runningStatus==="running");
+    await Promise.all([cdp.send("ServiceWorker.startWorker",{scopeURL:"chrome-extension://"+id+"/"}),running]);
+    const stopped=workerVersion(v=>v.versionId===version.versionId&&v.runningStatus==="stopped");
+    await Promise.all([cdp.send("ServiceWorker.stopWorker",{versionId:version.versionId}),stopped]);
+  }
+  // Opening the normal dashboard triggers its usual read RPC; do not manually
+  // restart the worker for the recovery assertion.
+  const running=workerVersion(v=>v.versionId===version.versionId&&v.runningStatus==="running");
+  const recovered=await context.newPage();
+  await Promise.all([recovered.goto(href),running]);
+  await recovered.getByRole("heading",{name:"Projects",exact:true}).waitFor();
+  const recoveredState=await recovered.evaluate(()=>chrome.runtime.sendMessage({type:"read"}));
+  assert.deepEqual(recoveredState,afterRestart,"Worker eviction must preserve the exact workspace");
+  await nav(recovered,"Queue").click();
+  await recovered.getByRole("button",{name:"Resume queue",exact:true}).waitFor();
+  assert.equal(await recovered.getByRole("button",{name:"Open next 2 threads",exact:true}).isDisabled(),true);
+  assert.equal(await recovered.evaluate(async()=> (await chrome.tabs.query({url:"https://chatgpt.com/*"})).length),0);
+  await recovered.close();
+  console.log("MV3 worker suspension passed: CDP stop, dashboard wake, unchanged workspace and paused queue.");
+}finally{await cdp.detach();await control.close();}
 // Serve only known docs assets locally, then exercise the exact synchronized extension UI.
 server=createServer(async(req,res)=>{try{const path=new URL(req.url,"http://localhost").pathname;const relative=path==="/"?"index.html":path.slice(1);if(!/^(?:demo\/)?[a-zA-Z0-9_.-]+$/.test(relative))throw Error("bad path");const type={".html":"text/html",".js":"text/javascript",".css":"text/css"}[extname(relative)]||"text/plain";res.writeHead(200,{"Content-Type":type});res.end(await readFile(join(root,"docs",relative)));}catch{res.writeHead(404);res.end("Not found");}});
 await new Promise(r=>server.listen(0,"127.0.0.1",r));const web=await context.newPage();const webErrors=[];web.on("pageerror",e=>webErrors.push(e.message));await web.goto("http://127.0.0.1:"+server.address().port);await web.locator("#demo").scrollIntoViewIfNeeded();const frame=web.frameLocator("iframe");
