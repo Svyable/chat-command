@@ -22,10 +22,10 @@ jobs:
           path: dist/chat-command-0.3.1.zip
   browser:
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    container: mcr.microsoft.com/playwright:v1.65.2-noble
     steps:
       - uses: actions/checkout@v4
-      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npm install --no-save --package-lock=false playwright@1.65.2
       - run: node tests/browser-smoke.mjs
       - uses: actions/upload-artifact@v4
         with:
