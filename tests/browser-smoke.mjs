@@ -126,6 +126,61 @@ try{
   await recovered.getByRole("button",{name:"Resume queue",exact:true}).waitFor();
   assert.equal(await recovered.getByRole("button",{name:"Open next 2 threads",exact:true}).isDisabled(),true);
   assert.equal(await recovered.evaluate(async()=> (await chrome.tabs.query({url:"https://chatgpt.com/*"})).length),0);
+  // Two independent extension views may both hold the same workspace revision.
+  // A real IndexedDB transaction must admit exactly one conflicting edit.
+  const secondView=await context.newPage();
+  try{
+    await secondView.goto(href);
+    await secondView.getByRole("heading",{name:"Projects",exact:true}).waitFor();
+    const readWorkspace=p=>p.evaluate(()=>chrome.runtime.sendMessage({type:"read"}));
+    const [left,right]=await Promise.all([readWorkspace(recovered),readWorkspace(secondView)]);
+    assert.equal(left.ok,true);
+    assert.deepEqual(right,left);
+    const project=left.data.projects[0];
+    assert.ok(project?.id);
+    const editFrom=(p,notes,revision)=>p.evaluate(({project,notes,revision})=>
+      chrome.runtime.sendMessage({type:"write",revision,command:{type:"project.save",payload:{...project,notes}}}),
+      {project,notes,revision});
+    const labels=["First concurrent fixture edit","Second concurrent fixture edit"];
+    const results=await Promise.all([
+      editFrom(recovered,labels[0],left.data.revision),
+      editFrom(secondView,labels[1],left.data.revision)
+    ]);
+    assert.equal(results.filter(r=>r.ok===true).length,1,"Exactly one concurrent write must commit");
+    const winner=results.findIndex(r=>r.ok===true);
+    const loser=1-winner;
+    assert.equal(results[loser].ok,false);
+    assert.match(results[loser].error,/Workspace changed in another view/);
+    const persisted=await readWorkspace(secondView);
+    assert.equal(persisted.ok,true);
+    assert.deepEqual(persisted.data,results[winner].data);
+    assert.equal(persisted.data.revision,left.data.revision+1);
+    assert.equal(persisted.data.projects[0].notes,labels[winner]);
+    assert.deepEqual(persisted.data.queue,left.data.queue);
+    assert.deepEqual(persisted.data.threads,left.data.threads);
+    assert.equal(persisted.data.paused,true);
+    const staleRetry=await editFrom(loser===0?recovered:secondView,"Stale retry must not commit",left.data.revision);
+    assert.equal(staleRetry.ok,false);
+    assert.match(staleRetry.error,/Workspace changed in another view/);
+    assert.deepEqual(await readWorkspace(recovered),persisted);
+    // Reload the losing view, observe the accepted revision, then retry explicitly
+    // using the refreshed project rather than overwriting from the stale snapshot.
+    const losingView=loser===0?recovered:secondView;
+    await losingView.reload();
+    await losingView.getByRole("heading",{name:"Projects",exact:true}).waitFor();
+    const fresh=await readWorkspace(losingView);
+    assert.deepEqual(fresh,persisted);
+    const retried=await losingView.evaluate(({project,revision})=>
+      chrome.runtime.sendMessage({type:"write",revision,command:{type:"project.save",payload:{...project,notes:"Refreshed fixture edit"}}}),
+      {project:fresh.data.projects[0],revision:fresh.data.revision});
+    assert.equal(retried.ok,true);
+    assert.equal(retried.data.revision,left.data.revision+2);
+    assert.equal(retried.data.projects[0].notes,"Refreshed fixture edit");
+    assert.deepEqual(await readWorkspace(secondView),retried);
+    assert.deepEqual(retried.data.queue,left.data.queue);
+    assert.equal(retried.data.paused,true);
+    console.log("Concurrent workspace writes passed: one winner, stale revision rejection, explicit refreshed retry.");
+  }finally{await secondView.close();}
   await recovered.close();
   console.log("MV3 worker suspension passed: CDP stop, dashboard wake, unchanged workspace and paused queue.");
 }finally{await cdp.detach();await control.close();}
