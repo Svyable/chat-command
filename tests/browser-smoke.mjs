@@ -8,9 +8,11 @@ import {join,resolve,extname} from "node:path";
 import {createServer} from "node:http";
 const profile=await mkdtemp(join(tmpdir(),"cc-browser-"));const root=resolve(".");
 let context,server;
+const launch=()=>chromium.launchPersistentContext(profile,{channel:"chromium",headless:true,reducedMotion:"reduce",args:["--disable-extensions-except="+root,"--load-extension="+root]});
+const routeFixtures=ctx=>ctx.route("https://chatgpt.com/**",route=>route.fulfill({contentType:"text/html",body:"<html><title>Offline conversation fixture</title><body>No live ChatGPT requests.</body></html>"}));
 try{
-context=await chromium.launchPersistentContext(profile,{channel:"chromium",headless:true,reducedMotion:"reduce",args:["--disable-extensions-except="+root,"--load-extension="+root]});
-await context.route("https://chatgpt.com/**",route=>route.fulfill({contentType:"text/html",body:"<html><title>Offline conversation fixture</title><body>No live ChatGPT requests.</body></html>"}));
+context=await launch();
+await routeFixtures(context);
 let worker=context.serviceWorkers()[0];if(!worker)worker=await context.waitForEvent("serviceworker");
 const id=new URL(worker.url()).host;const href="chrome-extension://"+id+"/src/index.html?view=dashboard";
 const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));await page.goto(href);
@@ -52,6 +54,35 @@ const unassigned=await context.newPage();await unassigned.goto("https://chatgpt.
 await page.bringToFront();await page.reload();await nav(page,"Projects").click();await page.getByRole("button",{name:"Manage threads",exact:true}).click();await page.getByText("Import more conversations",{exact:true}).click();await page.getByRole("button",{name:"Review open chats",exact:true}).click();await page.getByRole("heading",{name:"Assign conversations to Fixture project",exact:true}).waitFor();await page.locator(".candidate-row").filter({hasText:"unassigned-fixture"}).getByRole("checkbox").check();page.once("dialog",d=>d.accept());await page.getByRole("button",{name:"Save",exact:true}).click();await page.getByRole("checkbox",{name:"Select Offline conversation fixture",exact:true}).first().waitFor();
 const candidateImport=await page.evaluate(async()=>chrome.runtime.sendMessage({type:"read"}));assert.ok(candidateImport.data.threads.some(t=>t.url==="https://chatgpt.com/c/unassigned-fixture"&&t.projectId===candidateImport.data.projects[0].id));await unassigned.close();
 console.log("Browser import, candidate review, native form and draft fixture passed.");
+// Close fixture tabs before restarting so no ChatGPT navigation can be restored
+// before routing is installed in the new browser context.
+const beforeRestart=await page.evaluate(()=>chrome.runtime.sendMessage({type:"read"}));
+assert.equal(beforeRestart.ok,true);
+assert.equal(beforeRestart.data.paused,true);
+assert.equal(beforeRestart.data.queue.length,2);
+assert.ok(beforeRestart.data.queue.every(q=>q.state==="ready"));
+for(const tab of context.pages()){if(tab!==page)await tab.close();}
+await context.close();
+context=await launch();
+await routeFixtures(context);
+const restarted=await context.newPage();
+const restartErrors=[];
+restarted.on("pageerror",e=>restartErrors.push(e.message));
+await restarted.goto(href);
+await restarted.getByRole("heading",{name:"Projects",exact:true}).waitFor();
+assert.equal(await restarted.evaluate(()=>chrome.runtime.id),id);
+const afterRestart=await restarted.evaluate(()=>chrome.runtime.sendMessage({type:"read"}));
+assert.equal(afterRestart.ok,true);
+assert.deepEqual(afterRestart.data,beforeRestart.data,"Workspace and revision must survive Chromium restart");
+assert.equal(await restarted.getByLabel("Theme",{exact:true}).inputValue(),"light");
+await nav(restarted,"Queue").click();
+await restarted.getByRole("button",{name:"Resume queue",exact:true}).waitFor();
+assert.equal(await restarted.getByRole("button",{name:"Open next 2 threads",exact:true}).isDisabled(),true);
+assert.equal(await restarted.locator(".queue-row summary").filter({hasText:"Fixture instruction"}).count(),2);
+const resumedTabs=await restarted.evaluate(async()=> (await chrome.tabs.query({url:"https://chatgpt.com/*"})).length);
+assert.equal(resumedTabs,0,"Startup must not reopen fixture conversation tabs");
+assert.deepEqual(restartErrors,[]);
+console.log("Chromium restart passed: persisted workspace, theme and paused queue; no automatic tab opening at startup.");
 // Serve only known docs assets locally, then exercise the exact synchronized extension UI.
 server=createServer(async(req,res)=>{try{const path=new URL(req.url,"http://localhost").pathname;const relative=path==="/"?"index.html":path.slice(1);if(!/^(?:demo\/)?[a-zA-Z0-9_.-]+$/.test(relative))throw Error("bad path");const type={".html":"text/html",".js":"text/javascript",".css":"text/css"}[extname(relative)]||"text/plain";res.writeHead(200,{"Content-Type":type});res.end(await readFile(join(root,"docs",relative)));}catch{res.writeHead(404);res.end("Not found");}});
 await new Promise(r=>server.listen(0,"127.0.0.1",r));const web=await context.newPage();const webErrors=[];web.on("pageerror",e=>webErrors.push(e.message));await web.goto("http://127.0.0.1:"+server.address().port);await web.locator("#demo").scrollIntoViewIfNeeded();const frame=web.frameLocator("iframe");
