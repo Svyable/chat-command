@@ -2,7 +2,7 @@
 
 Automated checks include domain tests and a real unpacked MV3 extension running in Playwright's bundled Chromium with a temporary profile and offline ChatGPT fixtures. The browser smoke also closes and relaunches Chromium with the same profile, checks the full persisted workspace and revision, theme, paused queue and disabled batch opening, and verifies no fixture conversation tabs were reopened at startup. These checks do not establish production ChatGPT compatibility or test abrupt termination, isolated worker eviction, or the native side-panel surface. Run the remaining manual gates in a disposable profile. 
 
-Local browser smoke (Node 22+): `npm install --no-save --package-lock=false playwright@1.56.1`, `npx playwright install chromium`, then `node tests/browser-smoke.mjs`. CI already uses the matching Playwright container. See [Playwright extension testing](https://playwright.dev/docs/chrome-extensions) and [Chrome MV3 worker lifecycle](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle).
+Local browser smoke (Node 22+): `npm install --no-save --package-lock=false playwright@1.65.2`, `npx playwright install chromium`, then `node tests/browser-smoke.mjs`. CI already uses the matching Playwright container. See [Playwright extension testing](https://playwright.dev/docs/chrome-extensions) and [Chrome MV3 worker lifecycle](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle).
 
 - Install unpacked in Chrome and check for extension errors.
 - Side panel and dashboard render in light/dark mode; keyboard navigation works.
